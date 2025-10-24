@@ -1,0 +1,186 @@
+@startuml
+
+skinparam classAttributeIconSize 0
+skinparam backgroundColor #e5e5e5
+skinparam class {
+    BackgroundColor #ffff
+    BorderColor #3e3e42
+    ArrowColor #858585
+    FontColor #000
+}
+
+package clustering {
+    class Cluster {
+        - classes: Set<String>
+        - left: Cluster
+        - right: Cluster
+        + Cluster(String)
+        + Cluster(Cluster, Cluster)
+        + isLeaf(): boolean
+        + getClasses(): Set<String>
+        + getLeft(): Cluster
+        + getRight(): Cluster
+        + toString(): String
+    }
+
+    class ClusteringHierarchique {
+        - analyzer: CouplingAnalyzer
+        - couplingMatrix: Map<String, Map<String, Double>>
+        + ClusteringHierarchique(CouplingAnalyzer)
+        + buildDendrogram(): Cluster
+        + displayDendrogram(): void
+        + visualizeDendrogram(): void
+        - extractionInformation(): Set<String>
+        - clusterProche(List<Cluster>): ClusterPair
+        - calculateClusterCoupling(Cluster, Cluster): double
+    }
+
+    class ClusterPair {
+        - cluster1: Cluster
+        - cluster2: Cluster
+        - coupling: double
+        + ClusterPair(Cluster, Cluster, double)
+        + getCluster1(): Cluster
+        + getCluster2(): Cluster
+        + getCoupling(): double
+    }
+
+    class DendrogramVisualizer {
+        {static} - nodeIdCounter: int
+        {static} - clusterToNodeId: Map<Cluster, String>
+        {static} + visualizeDendrogram(Cluster): void
+        {static} - countLeaves(Cluster): int
+        {static} - calculateMaxDepth(Cluster): int
+        {static} - buildGraph(Graph, Cluster, int, double, double, int): NodeInfo
+        {static} - getShortClassName(String): String
+    }
+
+    class NodeInfo {
+        + id: String
+        + x: double
+        + y: double
+        + NodeInfo(String, double, double)
+    }
+
+    class ModuleIdentifier {
+        - analyzer: CouplingAnalyzer
+        - couplingThreshold: double
+        - maxModules: int
+        + ModuleIdentifier(CouplingAnalyzer, double, int)
+        + identifyModules(Cluster): List<Module>
+        - calculateModuleCoupling(Module): ModuleCouplingInfo
+        - calculateAverageIntraClusterCoupling(Cluster): double
+        + displayModules(List<Module>): void
+    }
+
+    class ModuleCouplingInfo {
+        + avgCoupling: double
+        + totalCoupling: double
+        + pairCount: int
+        + ModuleCouplingInfo(double, double, int)
+    }
+
+    class Module {
+        - classes: Set<String>
+        + Module(Set<String>)
+        + getClasses(): Set<String>
+        + toString(): String
+    }
+}
+
+package processor {
+    class CouplingAnalyzer {
+        - classToCalls: Map<String, Set<String>>
+        - classRelationCounts: Map<String, Map<String, Integer>>
+        - totalRelations: int
+        + CouplingAnalyzer()
+        + analyzeCoupling(Map<String, Collection<String>>): void
+        + calculateCoupling(String, String): double
+        + displayCouplingMatrix(): void
+        + getCouplingMatrix(): Map<String, Map<String, Double>>
+        - extractClassName(String): String
+    }
+
+    class CouplingGraph {
+        {static} + visualizeCouplingGraph(Map<String, Map<String, Double>>): void
+    }
+}
+
+package visitor {
+    class MethodInvocationVisitor {
+        - currentMethod: String
+        + MethodInvocationVisitor()
+        + visitCtMethod(CtMethod<?>): void
+        + visitCtInvocation(CtInvocation<?>): void
+    }
+
+    class CallGraph {
+        {static} - methodCallMap: Map<String, Collection<String>>
+        {static} + addMethodCall(String, String): void
+        {static} + displayCallGraph(): void
+        {static} + visualizeCallGraph(): void
+    }
+}
+
+package cli {
+    class CLILauncher {
+        {static} # projectPath: String
+        - analyzer: CouplingAnalyzer
+        - scanner: Scanner
+        + CLILauncher(String)
+        - performAnalysis(): void
+        - startCLI(): void
+        - displayMenu(): void
+        - handleListeClasses(): void
+        - handleGetCouplage(): void
+        - handleMatriceCouplage(): void
+        - handleGrapheCouplage(): void
+        - handleDendrogramme(): void
+        - handleGrapheDendrogramme(): void
+        - handleIdentifierModules(): void
+        - handleGrapheModules(): void
+        - methodCallMap(): Map<String, Collection<String>>
+    }
+}
+
+class MainCLI {
+    {static} - projectPath: String
+    {static} + main(String[]): void
+    {static} - parseArguments(String[]): void
+    {static} - validateArguments(): void
+    {static} - launchApplication(): void
+}
+
+ClusteringHierarchique --> CouplingAnalyzer : uses
+ClusteringHierarchique ..> Cluster : creates
+ClusteringHierarchique ..> ClusterPair : uses
+ClusteringHierarchique --> DendrogramVisualizer : calls
+
+Cluster "2" --o Cluster : left/right
+
+ModuleIdentifier --> CouplingAnalyzer : uses
+ModuleIdentifier ..> Cluster : analyzes
+ModuleIdentifier ..> Module : creates
+ModuleIdentifier ..> ModuleCouplingInfo : uses
+
+DendrogramVisualizer --> Cluster : visualizes
+DendrogramVisualizer ..> NodeInfo : creates
+
+CLILauncher --> CouplingAnalyzer : uses
+CLILauncher --> ClusteringHierarchique : creates
+CLILauncher --> ModuleIdentifier : creates
+CLILauncher --> CouplingGraph : calls
+CLILauncher --> CallGraph : accesses
+
+CouplingAnalyzer --> CallGraph : analyzes
+
+MethodInvocationVisitor --> CallGraph : populates
+
+MainCLI --> CLILauncher : launches
+
+ModuleIdentifier +-- Module
+ModuleIdentifier +-- ModuleCouplingInfo
+DendrogramVisualizer +-- NodeInfo
+ClusteringHierarchique +-- ClusterPair
+
+@enduml
